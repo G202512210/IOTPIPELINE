@@ -1,0 +1,158 @@
+{
+    "dashboard": {
+      "title": "Industrial IoT Monitoring Dashboard",
+      "description": "Real-time monitoring of industrial IoT sensors with Spark Streaming processing",
+      "tags": ["iot", "spark", "real-time", "industrial"],
+      "timezone": "browser",
+      "panels": [
+        {
+          "id": 1,
+          "title": "Real-time Sensor Values",
+          "type": "timeseries",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"value\") |> filter(fn: (r) => r.sensor_type == \"temperature\") |> aggregateWindow(every: 10s, fn: mean) |> yield(name: \"Temperature\")"
+            },
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"value\") |> filter(fn: (r) => r.sensor_type == \"vibration\") |> aggregateWindow(every: 10s, fn: mean) |> yield(name: \"Vibration\")"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {"color": "green", "value": null},
+                  {"color": "orange", "value": 30},
+                  {"color": "red", "value": 35}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 2,
+          "title": "Anomaly Detection",
+          "type": "table",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -5m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"is_anomaly\") |> filter(fn: (r) => r._value == true) |> group(columns: [\"sensor_id\", \"sensor_type\", \"location\"]) |> count() |> sort(columns: [\"_value\"], desc: true)"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Sensor Health Status",
+          "type": "stat",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 4, "w": 6, "x": 0, "y": 8},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -5m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"health_score\") |> last() |> group() |> mean()"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "thresholds": {
+                "steps": [
+                  {"color": "red", "value": null},
+                  {"color": "orange", "value": 0.4},
+                  {"color": "yellow", "value": 0.6},
+                  {"color": "green", "value": 0.8}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 4,
+          "title": "Battery Levels",
+          "type": "gauge",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 6, "x": 6, "y": 8},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -5m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"battery_level\") |> last()"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "thresholds": {
+                "steps": [
+                  {"color": "red", "value": null},
+                  {"color": "orange", "value": 20},
+                  {"color": "green", "value": 50}
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": 5,
+          "title": "Message Throughput",
+          "type": "graph",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -30m) |> filter(fn: (r) => r._measurement == \"iot_1min_aggregations\") |> filter(fn: (r) => r._field == \"message_count\") |> aggregateWindow(every: 1m, fn: sum, createEmpty: false)"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Alerts by Location",
+          "type": "barchart",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -1h) |> filter(fn: (r) => r._measurement == \"iot_1min_aggregations\") |> filter(fn: (r) => r._field == \"critical_count\") |> group(columns: [\"location\"]) |> sum() |> sort(columns: [\"_value\"], desc: true)"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Sensor Status Distribution",
+          "type": "piechart",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -5m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"status\") |> group(columns: [\"_value\"]) |> count()"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "title": "Moving Averages",
+          "type": "timeseries",
+          "datasource": "InfluxDB-IoT",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+          "targets": [
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"moving_avg_10s\") |> filter(fn: (r) => r.sensor_type == \"temperature\")"
+            },
+            {
+              "query": "from(bucket: \"iot-bucket\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"iot_measurements\") |> filter(fn: (r) => r._field == \"moving_avg_60s\") |> filter(fn: (r) => r.sensor_type == \"temperature\")"
+            }
+          ]
+        }
+      ],
+      "time": {
+        "from": "now-15m",
+        "to": "now"
+      },
+      "refresh": "5s",
+      "schemaVersion": 38,
+      "version": 1,
+      "links": []
+    }
+  }

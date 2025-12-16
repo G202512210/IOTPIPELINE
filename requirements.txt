@@ -1,0 +1,15 @@
+# Core
+confluent-kafka==2.12.2
+influxdb-client==1.43.0
+requests==2.31.0
+
+# Spark (install locally for development)
+# pyspark==3.5.1
+
+# Data processing (use polars instead of pandas for Python 3.13)
+polars==1.17.0
+numpy==1.26.4
+
+# Utilities
+python-dotenv==1.0.1
+pytest==7.4.3

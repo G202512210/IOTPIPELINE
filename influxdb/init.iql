@@ -1,0 +1,67 @@
+-- Create additional buckets for different data types
+CREATE BUCKET "iot-raw" WITH RETENTION POLICY "7d"
+CREATE BUCKET "iot-aggregated" WITH RETENTION POLICY "30d"
+CREATE BUCKET "iot-alerts" WITH RETENTION POLICY "90d"
+
+-- Create retention policies
+CREATE RETENTION POLICY "one_day" ON "iot-bucket" DURATION 1d REPLICATION 1
+CREATE RETENTION POLICY "one_week" ON "iot-bucket" DURATION 7d REPLICATION 1 DEFAULT
+CREATE RETENTION POLICY "one_month" ON "iot-bucket" DURATION 30d REPLICATION 1
+CREATE RETENTION POLICY "one_year" ON "iot-bucket" DURATION 365d REPLICATION 1
+
+-- Create continuous queries for automatic downsampling
+CREATE CONTINUOUS QUERY "cq_10s_to_1m" ON "iot-bucket"
+BEGIN
+  SELECT 
+    mean("value") as "mean_value",
+    min("value") as "min_value",
+    max("value") as "max_value",
+    stddev("value") as "stddev_value",
+    count("value") as "count"
+  INTO "iot-bucket"."one_month"."iot_measurements_1m"
+  FROM "iot_measurements"
+  GROUP BY time(1m), "sensor_type", "location", "sensor_id"
+END
+
+CREATE CONTINUOUS QUERY "cq_1m_to_5m" ON "iot-bucket"
+BEGIN
+  SELECT 
+    mean("mean_value") as "mean_value",
+    min("min_value") as "min_value",
+    max("max_value") as "max_value"
+  INTO "iot-bucket"."one_year"."iot_measurements_5m"
+  FROM "iot-bucket"."one_month"."iot_measurements_1m"
+  GROUP BY time(5m), "sensor_type", "location", "sensor_id"
+END
+
+-- Create alerting checks
+CREATE CHECK "temperature_high_alert" ON "iot-bucket"
+BEGIN
+  FROM(bucket: "iot-bucket")
+    |> range(start: -5m)
+    |> filter(fn: (r) => r._measurement == "iot_measurements")
+    |> filter(fn: (r) => r._field == "value")
+    |> filter(fn: (r) => r.sensor_type == "temperature")
+    |> filter(fn: (r) => r._value > 35.0)
+END
+
+CREATE CHECK "vibration_critical_alert" ON "iot-bucket"
+BEGIN
+  FROM(bucket: "iot-bucket")
+    |> range(start: -5m)
+    |> filter(fn: (r) => r._measurement == "iot_measurements")
+    |> filter(fn: (r) => r._field == "value")
+    |> filter(fn: (r) => r.sensor_type == "vibration")
+    |> filter(fn: (r) => r._value > 8.0)
+END
+
+-- Create notification endpoints (example - would need actual integration)
+-- CREATE NOTIFICATION ENDPOINT "slack_alerts" TYPE "slack"
+--   AS USERNAME "IoT Alert Bot" CHANNEL "#iot-alerts"
+
+-- Create notification rules
+-- CREATE NOTIFICATION RULE "temperature_alert_rule"
+--   ON "iot-bucket"
+--   FOR "temperature_high_alert"
+--   EVERY 5m
+--   TO ENDPOINT "slack_alerts"
